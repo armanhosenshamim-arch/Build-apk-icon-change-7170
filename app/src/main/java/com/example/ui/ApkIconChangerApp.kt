@@ -33,8 +33,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ui.navigation.AppRoutes
 import com.example.ui.navigation.BottomNavDestination
+import com.example.ui.screens.AiIconPreviewScreen
 import com.example.ui.screens.ApkAnalysisScreen
 import com.example.ui.screens.BuildApkScreen
+import com.example.ui.screens.ChooseIconModeScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.IconEditorScreen
@@ -61,6 +63,8 @@ fun ApkIconChangerApp(
     val showNavigationChrome = currentRoute !in setOf(
         AppRoutes.RESULT,
         AppRoutes.APK_ANALYSIS,
+        AppRoutes.CHOOSE_ICON_MODE,
+        AppRoutes.AI_ICON_PREVIEW,
         AppRoutes.ICON_EDITOR,
         AppRoutes.BUILD_APK,
         AppRoutes.SIGNING
@@ -164,7 +168,7 @@ fun ApkIconChangerApp(
                             onApkSelected = viewModel::onApkUriSelected,
                             onPhotoSelected = { uri ->
                                 viewModel.onPhotoUriSelected(uri) {
-                                    navController.navigate(AppRoutes.ICON_EDITOR) {
+                                    navController.navigate(AppRoutes.CHOOSE_ICON_MODE) {
                                         launchSingleTop = true
                                     }
                                 }
@@ -197,7 +201,7 @@ fun ApkIconChangerApp(
                             onApkSelected = viewModel::onApkUriSelected,
                             onPhotoSelected = { uri ->
                                 viewModel.onPhotoUriSelected(uri) {
-                                    navController.navigate(AppRoutes.ICON_EDITOR) {
+                                    navController.navigate(AppRoutes.CHOOSE_ICON_MODE) {
                                         launchSingleTop = true
                                     }
                                 }
@@ -220,6 +224,64 @@ fun ApkIconChangerApp(
                             onBackClick = {
                                 viewModel.resetErrorState()
                                 navController.popBackStack(AppRoutes.HOME, inclusive = false)
+                            }
+                        )
+                    }
+
+                    composable(AppRoutes.CHOOSE_ICON_MODE) {
+                        ChooseIconModeScreen(
+                            apk = uiState.selectedApk,
+                            draftIcon = uiState.editorDraftIcon,
+                            isRunningAiOptimization = uiState.isRunningAiOptimization,
+                            errorMessage = uiState.editorErrorMessage,
+                            onAutomaticAiClick = {
+                                viewModel.chooseAutomaticAiMode {
+                                    navController.navigate(AppRoutes.AI_ICON_PREVIEW) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            },
+                            onManualClick = {
+                                navController.navigate(AppRoutes.ICON_EDITOR) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onBackClick = {
+                                navController.popBackStack()
+                            }
+                        )
+                    }
+
+                    composable(AppRoutes.AI_ICON_PREVIEW) {
+                        AiIconPreviewScreen(
+                            apk = uiState.selectedApk,
+                            aiPreviewResult = uiState.aiPreviewResult,
+                            isRunningAiOptimization = uiState.isRunningAiOptimization,
+                            isSavingIcon = uiState.isSavingIcon,
+                            errorMessage = uiState.editorErrorMessage,
+                            onUseThisIconClick = {
+                                viewModel.useAiGeneratedIcon {
+                                    val poppedToAnalysis = navController.popBackStack(
+                                        AppRoutes.APK_ANALYSIS,
+                                        inclusive = false
+                                    )
+                                    if (!poppedToAnalysis) {
+                                        navController.navigate(AppRoutes.APK_ANALYSIS) {
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                }
+                            },
+                            onTryAgainClick = viewModel::retryAutomaticAiComposition,
+                            onEditManuallyClick = {
+                                viewModel.editAiResultManually {
+                                    navController.navigate(AppRoutes.ICON_EDITOR) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            },
+                            onBackClick = {
+                                navController.popBackStack()
                             }
                         )
                     }
@@ -266,16 +328,22 @@ fun ApkIconChangerApp(
                             apk = uiState.selectedApk,
                             draftIcon = uiState.editorDraftIcon,
                             editOptions = uiState.editorDraftOptions,
+                            isRunningAiOptimization = uiState.isRunningAiOptimization,
                             isSavingIcon = uiState.isSavingIcon,
                             errorMessage = uiState.editorErrorMessage,
+                            onAiOptimizeClick = viewModel::applyAiOptimizeInManual,
                             onGestureTransform = viewModel::onEditorGestureTransform,
                             onZoomChanged = viewModel::onEditorZoomChanged,
+                            onPositionChanged = viewModel::onEditorPositionChanged,
                             onRotateLeft = viewModel::onEditorRotateLeft,
                             onRotateRight = viewModel::onEditorRotateRight,
                             onResetRotation = viewModel::onEditorResetRotation,
                             onBackgroundSelected = viewModel::onEditorBackgroundSelected,
                             onCustomColorSelected = viewModel::onEditorCustomBackgroundHexSelected,
+                            onGradientColorsChanged = viewModel::onEditorGradientColorsChanged,
+                            onBlurIntensityChanged = viewModel::onEditorBlurIntensityChanged,
                             onShapeSelected = viewModel::onEditorShapeSelected,
+                            onAdjustmentsChanged = viewModel::onEditorAdjustmentsChanged,
                             onResetAll = viewModel::onEditorResetAll,
                             onUseThisIconClick = {
                                 viewModel.onUseThisIconClicked {

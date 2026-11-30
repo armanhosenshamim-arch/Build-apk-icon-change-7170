@@ -10,18 +10,34 @@ enum class WorkflowStep(val stepNumber: Int) {
     EXPORT(5)
 }
 
+enum class IconCreationMode {
+    AUTOMATIC_AI,
+    MANUAL
+}
+
 enum class IconBackgroundOption {
     ORIGINAL,
     TRANSPARENT,
     WHITE,
-    CUSTOM
+    CUSTOM,
+    GRADIENT,
+    BLUR,
+    SIMPLIFIED
 }
 
 enum class IconShapeOption {
     ORIGINAL,
     CIRCLE,
     ROUNDED_SQUARE,
-    SQUARE
+    SQUARE,
+    ADAPTIVE_SAFE
+}
+
+enum class DetectedSubjectType {
+    FACE_OR_PERSON,
+    OBJECT_OR_PRODUCT,
+    LOGO_OR_EMBLEM,
+    GENERAL_SCENE
 }
 
 enum class AppThemePreference {
@@ -112,7 +128,39 @@ data class PhotoEditOptions(
     val offsetYFraction: Float = 0f,
     val backgroundOption: IconBackgroundOption = IconBackgroundOption.ORIGINAL,
     val customBackgroundHex: String = "#1D5CE5",
-    val shapeOption: IconShapeOption = IconShapeOption.ROUNDED_SQUARE
+    val gradientStartHex: String = "#1D5CE5",
+    val gradientEndHex: String = "#0D7A6F",
+    val blurIntensity: Float = 0.55f,
+    val brightness: Float = 0f,
+    val contrast: Float = 1.0f,
+    val saturation: Float = 1.0f,
+    val sharpness: Float = 0f,
+    val safeAreaPaddingFraction: Float = 0f,
+    val shapeOption: IconShapeOption = IconShapeOption.ROUNDED_SQUARE,
+    val creationMode: IconCreationMode = IconCreationMode.MANUAL,
+    val aiStrategySummary: String? = null
+)
+
+data class AiSubjectRegion(
+    val centerXFraction: Float,
+    val centerYFraction: Float,
+    val widthFraction: Float,
+    val heightFraction: Float,
+    val confidence: Float,
+    val subjectType: DetectedSubjectType,
+    val hasTransparentEdge: Boolean,
+    val backgroundComplexity: Float,
+    val dominantPrimaryHex: String,
+    val dominantSecondaryHex: String
+)
+
+data class AiIconPreviewResult(
+    val sourceIcon: SelectedIconInfo,
+    val generatedPreviewPath: String,
+    val appliedOptions: PhotoEditOptions,
+    val subjectAnalysis: AiSubjectRegion,
+    val strategyIndex: Int,
+    val strategySummary: String
 )
 
 data class IconEditorState(

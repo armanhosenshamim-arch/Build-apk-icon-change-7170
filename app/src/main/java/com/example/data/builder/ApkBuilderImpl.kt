@@ -7,10 +7,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.Shader
 import android.net.Uri
 import android.os.Build
 import com.example.data.analyzer.ApkAnalyzerImpl
@@ -18,12 +20,14 @@ import com.example.data.apk.IconFileFormat
 import com.example.data.apk.IconReplacementTarget
 import com.example.data.apk.IconTargetRole
 import com.example.data.apk.LauncherIconInspector
+import com.example.data.icon.ImageIconManagerImpl
 import com.example.domain.builder.ApkBuilder
 import com.example.domain.builder.BuildProgress
 import com.example.domain.model.ApkMetadata
 import com.example.domain.model.BuildFailureReason
 import com.example.domain.model.BuildStage
 import com.example.domain.model.IconBackgroundOption
+import com.example.domain.model.IconShapeOption
 import com.example.domain.model.PhotoEditOptions
 import com.example.domain.model.RebuiltApkSummary
 import com.example.domain.model.SelectedIconInfo
@@ -276,7 +280,7 @@ class ApkBuilderImpl(
                 val encodedBytes = renderedCache.getOrPut(cacheKey) {
                     val renderedBitmap = when (target.role) {
                         IconTargetRole.ADAPTIVE_FOREGROUND ->
-                            renderAdaptiveForegroundBitmap(baseBitmap, targetPx)
+                            renderAdaptiveForegroundBitmap(baseBitmap, targetPx, editOptions)
                         IconTargetRole.ADAPTIVE_BACKGROUND ->
                             renderAdaptiveBackgroundBitmap(baseBitmap, targetPx, editOptions)
                         IconTargetRole.ROUND_LAUNCHER ->
@@ -304,11 +308,18 @@ class ApkBuilderImpl(
         return result
     }
 
-    private fun renderAdaptiveForegroundBitmap(source: Bitmap, canvasSizePx: Int): Bitmap {
+    private fun renderAdaptiveForegroundBitmap(
+        source: Bitmap,
+        canvasSizePx: Int,
+        editOptions: PhotoEditOptions
+    ): Bitmap {
         val output = Bitmap.createBitmap(canvasSizePx, canvasSizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
-        // Center user's icon cleanly inside Android's 66/108 adaptive safe zone (61.1%)
-        val safeZonePx = (canvasSizePx * (66f / 108f)).toInt().coerceAtLeast(1)
+        // If user/AI already framed inside ADAPTIVE_SAFE with background fill, avoid double-shrinking
+        val alreadySafePadded = editOptions.shapeOption == IconShapeOption.ADAPTIVE_SAFE &&
+            editOptions.backgroundOption != IconBackgroundOption.TRANSPARENT
+        val safeFraction = if (alreadySafePadded) 0.92f else (66f / 108f)
+        val safeZonePx = (canvasSizePx * safeFraction).toInt().coerceAtLeast(1)
         val offset = (canvasSizePx - safeZonePx) / 2f
         val scaled = Bitmap.createScaledBitmap(source, safeZonePx, safeZonePx, true)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -323,17 +334,52 @@ class ApkBuilderImpl(
         editOptions: PhotoEditOptions
     ): Bitmap {
         val output = Bitmap.createBitmap(canvasSizePx, canvasSizePx, Bitmap.Config.ARGB_8888)
-        val bgColor = when (editOptions.backgroundOption) {
-            IconBackgroundOption.WHITE -> Color.WHITE
-            IconBackgroundOption.CUSTOM -> runCatching {
-                Color.parseColor(editOptions.customBackgroundHex)
-            }.getOrDefault(Color.WHITE)
+        when (editOptions.backgroundOption) {
+            IconBackgroundOption.WHITE -> output.eraseColor(Color.WHITE)
+            IconBackgroundOption.CUSTOM -> {
+                val color = ImageIconManagerImpl.parseColorSafe(editOptions.customBackgroundHex, Color.WHITE)
+                output.eraseColor(color)
+            }
+            IconBackgroundOption.GRADIENT -> {
+                val startColor = ImageIconManagerImpl.parseColorSafe(
+                    editOptions.gradientStartHex,
+                    Color.parseColor("#1D5CE5")
+                )
+                val endColor = ImageIconManagerImpl.parseColorSafe(
+                    editOptions.gradientEndHex,
+                    Color.parseColor("#0D7A6F")
+                )
+                val canvas = Canvas(output)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(
+                        0f,
+                        0f,
+                        canvasSizePx.toFloat(),
+                        canvasSizePx.toFloat(),
+                        startColor,
+                        endColor,
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                canvas.drawRect(0f, 0f, canvasSizePx.toFloat(), canvasSizePx.toFloat(), paint)
+            }
+            IconBackgroundOption.BLUR, IconBackgroundOption.SIMPLIFIED -> {
+                val blurred = ImageIconManagerImpl.createBackdropBitmap(
+                    source = source,
+                    targetSizePx = canvasSizePx,
+                    blurIntensity = editOptions.blurIntensity,
+                    simplified = editOptions.backgroundOption == IconBackgroundOption.SIMPLIFIED
+                )
+                val canvas = Canvas(output)
+                canvas.drawBitmap(blurred, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                blurred.recycle()
+            }
             IconBackgroundOption.TRANSPARENT, IconBackgroundOption.ORIGINAL -> {
                 val corner = source.getPixel(0, 0)
-                if (Color.alpha(corner) >= 240) corner else Color.WHITE
+                val bgColor = if (Color.alpha(corner) >= 240) corner else Color.WHITE
+                output.eraseColor(bgColor)
             }
         }
-        output.eraseColor(bgColor)
         return output
     }
 

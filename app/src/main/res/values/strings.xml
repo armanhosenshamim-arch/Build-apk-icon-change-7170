@@ -237,8 +237,58 @@
     <string name="bg_transparent">Transparent</string>
     <string name="bg_white">White</string>
     <string name="bg_custom">Custom</string>
+    <string name="bg_solid">Solid</string>
+    <string name="bg_gradient">Gradient</string>
+    <string name="bg_blur">Blur</string>
+    <string name="bg_simplified">Simplified</string>
     <string name="shape_original">Original</string>
     <string name="shape_circle">Circle</string>
     <string name="shape_rounded_square">Rounded Square</string>
+    <string name="shape_rounded">Rounded</string>
     <string name="shape_square">Square</string>
+    <string name="shape_adaptive">Adaptive</string>
+
+    <!-- Choose Icon Mode -->
+    <string name="choose_mode_screen_title">Choose Icon Mode</string>
+    <string name="choose_mode_heading">Choose How to Create Icon</string>
+    <string name="choose_mode_subtitle">Pick automatic on-device optimization or fine-tune every detail manually.</string>
+    <string name="mode_auto_ai_badge">AUTOMATIC AI</string>
+    <string name="mode_auto_ai_title">Automatic AI</string>
+    <string name="mode_auto_ai_desc">Let the app create the icon for you</string>
+    <string name="mode_auto_ai_detail">Detects the main subject, crops cleanly into the icon safe area, and pairs a harmonious backdrop.</string>
+    <string name="mode_auto_ai_cta">CREATE WITH AI</string>
+    <string name="mode_manual_badge">MANUAL</string>
+    <string name="mode_manual_title">Manual</string>
+    <string name="mode_manual_desc">Customize everything yourself</string>
+    <string name="mode_manual_detail">Full control over zoom, position, rotation, crop, shape, background, and image adjustments.</string>
+    <string name="mode_manual_cta">OPEN EDITOR</string>
+    <string name="mode_ai_generating">Analyzing image and creating icon…</string>
+
+    <!-- AI Icon Preview -->
+    <string name="ai_preview_screen_title">AI GENERATED ICON</string>
+    <string name="ai_preview_status_badge">Automatically optimized</string>
+    <string name="ai_preview_comparison_header">ORIGINAL PHOTO → AI ICON</string>
+    <string name="ai_preview_original_photo">Original Photo</string>
+    <string name="ai_preview_ai_icon">AI Icon</string>
+    <string name="ai_preview_use_icon">USE THIS ICON</string>
+    <string name="ai_preview_try_again">TRY AGAIN</string>
+    <string name="ai_preview_edit_manually">EDIT MANUALLY</string>
+    <string name="ai_preview_apk_target_note">Ready for %1$s</string>
+    <string name="ai_preview_retrying">Trying another composition…</string>
+
+    <!-- Enhanced Manual Icon Editor -->
+    <string name="icon_editor_ai_optimize">AI OPTIMIZE</string>
+    <string name="icon_editor_ai_optimize_desc">Auto-center subject and balance lighting</string>
+    <string name="icon_editor_section_image">IMAGE</string>
+    <string name="icon_editor_position_x">Position X</string>
+    <string name="icon_editor_position_y">Position Y</string>
+    <string name="icon_editor_center_position">Center</string>
+    <string name="icon_editor_section_adjustments">ADJUSTMENTS</string>
+    <string name="icon_editor_brightness">Brightness</string>
+    <string name="icon_editor_contrast">Contrast</string>
+    <string name="icon_editor_saturation">Saturation</string>
+    <string name="icon_editor_sharpness">Sharpness</string>
+    <string name="icon_editor_blur_intensity">Blur Intensity</string>
+    <string name="icon_editor_gradient_start">Start Color</string>
+    <string name="icon_editor_gradient_end">End Color</string>
 </resources>

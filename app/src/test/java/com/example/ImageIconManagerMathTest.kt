@@ -9,6 +9,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.FileNotFoundException
+import java.io.IOException
 
 class ImageIconManagerMathTest {
 
@@ -48,5 +50,24 @@ class ImageIconManagerMathTest {
         assertEquals("#FFFFFF", formatColorIntToHex(0xFFFFFFFF.toInt()))
         assertTrue(isLightColor(0xFFFFFFFF.toInt()))
         assertFalse(isLightColor(0xFF1D5CE5.toInt()))
+    }
+
+    @Test
+    fun `classifyFailureReason distinguishes content URI, permission, format, and decode errors`() {
+        assertEquals("FileNotFoundException", ImageIconManagerImpl.classifyFailureReason(FileNotFoundException("missing")))
+        assertEquals("SecurityException", ImageIconManagerImpl.classifyFailureReason(SecurityException("denied")))
+        assertEquals("IOException", ImageIconManagerImpl.classifyFailureReason(IOException("io")))
+        assertEquals(
+            "URI access failure",
+            ImageIconManagerImpl.classifyFailureReason(ImageIconManagerImpl.UriAccessFailureException("bad uri"))
+        )
+        assertEquals(
+            "Unsupported image format",
+            ImageIconManagerImpl.classifyFailureReason(ImageIconManagerImpl.UnsupportedImageFormatException("bad mime"))
+        )
+        assertEquals(
+            "Bitmap decode failure",
+            ImageIconManagerImpl.classifyFailureReason(ImageIconManagerImpl.BitmapDecodeFailureException("decode null"))
+        )
     }
 }

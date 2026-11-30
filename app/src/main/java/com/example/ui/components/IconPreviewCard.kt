@@ -236,7 +236,8 @@ fun NewIconThumbnailBox(
     val processedPath = selectedIcon?.processedIconPath
     val shape = when (selectedIcon?.editOptions?.shapeOption) {
         IconShapeOption.CIRCLE -> CircleShape
-        IconShapeOption.ROUNDED_SQUARE -> RoundedCornerShape((sizeDp * 0.22f).dp)
+        IconShapeOption.ROUNDED_SQUARE,
+        IconShapeOption.ADAPTIVE_SAFE -> RoundedCornerShape((sizeDp * 0.22f).dp)
         IconShapeOption.SQUARE -> RectangleShape
         IconShapeOption.ORIGINAL, null -> RoundedCornerShape(16.dp)
     }
@@ -247,7 +248,13 @@ fun NewIconThumbnailBox(
         IconBackgroundOption.CUSTOM -> runCatching {
             Color(android.graphics.Color.parseColor(selectedIcon.editOptions.customBackgroundHex))
         }.getOrElse { MaterialTheme.colorScheme.primaryContainer }
-        IconBackgroundOption.ORIGINAL, null -> MaterialTheme.colorScheme.surfaceVariant
+        IconBackgroundOption.GRADIENT -> runCatching {
+            Color(android.graphics.Color.parseColor(selectedIcon.editOptions.gradientStartHex))
+        }.getOrElse { MaterialTheme.colorScheme.primaryContainer }
+        IconBackgroundOption.BLUR,
+        IconBackgroundOption.SIMPLIFIED,
+        IconBackgroundOption.ORIGINAL,
+        null -> MaterialTheme.colorScheme.surfaceVariant
     }
 
     Box(

@@ -2,15 +2,15 @@ package com.example.ui.screens
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,23 +30,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.RotateLeft
-import androidx.compose.material.icons.automirrored.filled.RotateRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.ColorLens
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -62,8 +55,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
@@ -79,20 +75,17 @@ import com.example.domain.model.IconBackgroundOption
 import com.example.domain.model.IconShapeOption
 import com.example.domain.model.PhotoEditOptions
 import com.example.domain.model.SelectedIconInfo
+import com.example.ui.components.AiOptimizeBannerCard
 import com.example.ui.components.CurrentApkIconBox
 import com.example.ui.components.CustomColorPickerDialog
-import com.example.ui.theme.MonoCodeStyle
+import com.example.ui.components.IconEditorControlsPanel
 import java.io.File
-import java.util.Locale
 
-private val CustomBackgroundSwatches = listOf(
-    "#1D5CE5", // Cobalt Blue
-    "#0D7A6F", // Calm Teal
-    "#334155", // Slate
-    "#128A5B", // Emerald
-    "#D97706", // Warm Amber
-    "#DC2626"  // Coral Red
-)
+private enum class ActiveColorPickerTarget {
+    SOLID,
+    GRADIENT_START,
+    GRADIENT_END
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,23 +93,30 @@ fun IconEditorScreen(
     apk: ApkMetadata?,
     draftIcon: SelectedIconInfo?,
     editOptions: PhotoEditOptions,
+    isRunningAiOptimization: Boolean,
     isSavingIcon: Boolean,
     errorMessage: String?,
+    onAiOptimizeClick: () -> Unit,
     onGestureTransform: (zoomDelta: Float, dxFraction: Float, dyFraction: Float) -> Unit,
     onZoomChanged: (Float) -> Unit,
+    onPositionChanged: (Float, Float) -> Unit,
     onRotateLeft: () -> Unit,
     onRotateRight: () -> Unit,
     onResetRotation: () -> Unit,
     onBackgroundSelected: (IconBackgroundOption) -> Unit,
     onCustomColorSelected: (String) -> Unit,
+    onGradientColorsChanged: (String, String) -> Unit,
+    onBlurIntensityChanged: (Float) -> Unit,
     onShapeSelected: (IconShapeOption) -> Unit,
+    onAdjustmentsChanged: (brightness: Float?, contrast: Float?, saturation: Float?, sharpness: Float?) -> Unit,
     onResetAll: () -> Unit,
     onUseThisIconClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    BackHandler(enabled = !isSavingIcon, onBack = onBackClick)
-    var showCustomColorPicker by remember { mutableStateOf(false) }
+    val busy = isSavingIcon || isRunningAiOptimization
+    BackHandler(enabled = !busy, onBack = onBackClick)
+    var colorPickerTarget by remember { mutableStateOf<ActiveColorPickerTarget?>(null) }
 
     val previewBitmap = remember(draftIcon?.editorPreviewPath) {
         draftIcon?.editorPreviewPath?.let { path ->
@@ -132,11 +132,37 @@ fun IconEditorScreen(
         }
     }
 
+    val blurBackdropBitmap = remember(
+        previewBitmap,
+        editOptions.backgroundOption,
+        editOptions.blurIntensity
+    ) {
+        val needsBlurBackdrop = editOptions.backgroundOption == IconBackgroundOption.BLUR ||
+            editOptions.backgroundOption == IconBackgroundOption.SIMPLIFIED
+        if (needsBlurBackdrop && previewBitmap != null && !previewBitmap.isRecycled) {
+            ImageIconManagerImpl.createBackdropBitmap(
+                source = previewBitmap,
+                targetSizePx = 256,
+                blurIntensity = editOptions.blurIntensity,
+                simplified = editOptions.backgroundOption == IconBackgroundOption.SIMPLIFIED
+            )
+        } else {
+            null
+        }
+    }
+
     DisposableEffect(previewBitmap) {
         onDispose {
-            // Let GC release single bounded preview when leaving editor
             if (previewBitmap != null && !previewBitmap.isRecycled) {
                 previewBitmap.recycle()
+            }
+        }
+    }
+
+    DisposableEffect(blurBackdropBitmap) {
+        onDispose {
+            if (blurBackdropBitmap != null && !blurBackdropBitmap.isRecycled) {
+                blurBackdropBitmap.recycle()
             }
         }
     }
@@ -151,7 +177,7 @@ fun IconEditorScreen(
             },
             navigationIcon = {
                 IconButton(
-                    onClick = { if (!isSavingIcon) onBackClick() },
+                    onClick = { if (!busy) onBackClick() },
                     modifier = Modifier.testTag("icon_editor_back_button")
                 ) {
                     Icon(
@@ -218,6 +244,7 @@ fun IconEditorScreen(
                     ) {
                         InteractiveIconCropViewport(
                             bitmap = previewBitmap,
+                            backdropBitmap = blurBackdropBitmap,
                             editOptions = editOptions,
                             onGestureTransform = onGestureTransform,
                             modifier = Modifier.size(232.dp)
@@ -231,321 +258,31 @@ fun IconEditorScreen(
                     }
                 }
 
-                // Controls Card: Zoom, Rotate, Background, Icon Shape
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    shadowElevation = 1.dp
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        // Zoom Slider
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.icon_editor_zoom),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = String.format(Locale.US, "%.2fx", editOptions.zoomFactor),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Slider(
-                                value = editOptions.zoomFactor,
-                                onValueChange = onZoomChanged,
-                                valueRange = ImageIconManagerImpl.MIN_ZOOM..ImageIconManagerImpl.MAX_ZOOM,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("icon_editor_zoom_slider")
-                            )
-                        }
+                // Optional AI Optimize trigger right inside Manual Mode
+                AiOptimizeBannerCard(
+                    isRunningAiOptimization = isRunningAiOptimization,
+                    enabled = !isSavingIcon && previewBitmap != null,
+                    onAiOptimizeClick = onAiOptimizeClick
+                )
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                        // Rotate Controls
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.icon_editor_rotate),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "${editOptions.rotationDegrees}°",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = onRotateLeft,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("icon_editor_rotate_left"),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.RotateLeft,
-                                        contentDescription = stringResource(R.string.icon_editor_rotate_left),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.icon_editor_rotate_left))
-                                }
-
-                                OutlinedButton(
-                                    onClick = onRotateRight,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("icon_editor_rotate_right"),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.RotateRight,
-                                        contentDescription = stringResource(R.string.icon_editor_rotate_right),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.icon_editor_rotate_right))
-                                }
-
-                                OutlinedButton(
-                                    onClick = onResetRotation,
-                                    modifier = Modifier
-                                        .height(48.dp)
-                                        .testTag("icon_editor_rotate_reset"),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Text(stringResource(R.string.icon_editor_rotate_reset))
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                        // Background Options
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = stringResource(R.string.icon_editor_background_header),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                val bgOptions = listOf(
-                                    IconBackgroundOption.ORIGINAL to stringResource(R.string.bg_original),
-                                    IconBackgroundOption.TRANSPARENT to stringResource(R.string.bg_transparent),
-                                    IconBackgroundOption.WHITE to stringResource(R.string.bg_white),
-                                    IconBackgroundOption.CUSTOM to stringResource(R.string.bg_custom)
-                                )
-                                bgOptions.forEach { (option, label) ->
-                                    FilterChip(
-                                        selected = editOptions.backgroundOption == option,
-                                        onClick = { onBackgroundSelected(option) },
-                                        label = { Text(label) },
-                                        modifier = Modifier.testTag("editor_bg_${option.name.lowercase()}")
-                                    )
-                                }
-                            }
-
-                            if (editOptions.backgroundOption == IconBackgroundOption.TRANSPARENT) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Info,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.icon_editor_transparent_note),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (editOptions.backgroundOption == IconBackgroundOption.CUSTOM) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        CustomBackgroundSwatches.forEach { hex ->
-                                            val isSelected = editOptions.customBackgroundHex.equals(hex, ignoreCase = true)
-                                            val swatchColor = Color(android.graphics.Color.parseColor(hex))
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(48.dp)
-                                                    .clip(CircleShape)
-                                                    .clickable { onCustomColorSelected(hex) }
-                                                    .testTag("custom_color_$hex"),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(38.dp)
-                                                        .clip(CircleShape)
-                                                        .background(swatchColor)
-                                                        .border(
-                                                            width = if (isSelected) 3.dp else 1.dp,
-                                                            color = if (isSelected) {
-                                                                MaterialTheme.colorScheme.onSurface
-                                                            } else {
-                                                                MaterialTheme.colorScheme.outline
-                                                            },
-                                                            shape = CircleShape
-                                                        ),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    if (isSelected) {
-                                                        Icon(
-                                                            imageVector = Icons.Filled.Check,
-                                                            contentDescription = "Selected color $hex",
-                                                            tint = Color.White,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    val activeCustomColor = runCatching {
-                                        Color(android.graphics.Color.parseColor(editOptions.customBackgroundHex))
-                                    }.getOrElse { Color(0xFF1D5CE5) }
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .clickable { showCustomColorPicker = true }
-                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(22.dp)
-                                                        .clip(CircleShape)
-                                                        .background(activeCustomColor)
-                                                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                                                )
-                                                Text(
-                                                    text = editOptions.customBackgroundHex.uppercase(Locale.US),
-                                                    style = MonoCodeStyle,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                            }
-                                        }
-
-                                        OutlinedButton(
-                                            onClick = { showCustomColorPicker = true },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(48.dp)
-                                                .testTag("icon_editor_pick_custom_color_button"),
-                                            shape = RoundedCornerShape(12.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.ColorLens,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = stringResource(R.string.icon_editor_custom_color_button),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                        // Icon Shape Options
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = stringResource(R.string.icon_editor_shape_header),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                val shapeOptions = listOf(
-                                    IconShapeOption.ORIGINAL to stringResource(R.string.shape_original),
-                                    IconShapeOption.CIRCLE to stringResource(R.string.shape_circle),
-                                    IconShapeOption.ROUNDED_SQUARE to stringResource(R.string.shape_rounded_square),
-                                    IconShapeOption.SQUARE to stringResource(R.string.shape_square)
-                                )
-                                shapeOptions.forEach { (option, label) ->
-                                    FilterChip(
-                                        selected = editOptions.shapeOption == option,
-                                        onClick = { onShapeSelected(option) },
-                                        label = { Text(label) },
-                                        modifier = Modifier.testTag("editor_shape_${option.name.lowercase()}")
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                // Complete Manual Controls: IMAGE, BACKGROUND, SHAPE, ADJUSTMENTS
+                IconEditorControlsPanel(
+                    editOptions = editOptions,
+                    onZoomChanged = onZoomChanged,
+                    onPositionChanged = onPositionChanged,
+                    onRotateLeft = onRotateLeft,
+                    onRotateRight = onRotateRight,
+                    onResetRotation = onResetRotation,
+                    onBackgroundSelected = onBackgroundSelected,
+                    onCustomColorSelected = onCustomColorSelected,
+                    onOpenSolidColorPicker = { colorPickerTarget = ActiveColorPickerTarget.SOLID },
+                    onGradientColorsChanged = onGradientColorsChanged,
+                    onOpenGradientStartPicker = { colorPickerTarget = ActiveColorPickerTarget.GRADIENT_START },
+                    onOpenGradientEndPicker = { colorPickerTarget = ActiveColorPickerTarget.GRADIENT_END },
+                    onBlurIntensityChanged = onBlurIntensityChanged,
+                    onShapeSelected = onShapeSelected,
+                    onAdjustmentsChanged = onAdjustmentsChanged
+                )
 
                 // Live Preview + Before / After + Simulated Launcher Tile
                 Surface(
@@ -617,6 +354,7 @@ fun IconEditorScreen(
                             ) {
                                 StaticRenderedIconMiniPreview(
                                     bitmap = previewBitmap,
+                                    backdropBitmap = blurBackdropBitmap,
                                     editOptions = editOptions,
                                     sizeDp = 72
                                 )
@@ -647,6 +385,7 @@ fun IconEditorScreen(
                             ) {
                                 StaticRenderedIconMiniPreview(
                                     bitmap = previewBitmap,
+                                    backdropBitmap = blurBackdropBitmap,
                                     editOptions = editOptions,
                                     sizeDp = 56
                                 )
@@ -695,7 +434,7 @@ fun IconEditorScreen(
                 ) {
                     OutlinedButton(
                         onClick = onResetAll,
-                        enabled = !isSavingIcon,
+                        enabled = !busy,
                         modifier = Modifier
                             .weight(0.38f)
                             .height(52.dp)
@@ -716,7 +455,7 @@ fun IconEditorScreen(
 
                     Button(
                         onClick = onUseThisIconClick,
-                        enabled = !isSavingIcon && previewBitmap != null,
+                        enabled = !busy && previewBitmap != null,
                         modifier = Modifier
                             .weight(0.62f)
                             .height(52.dp)
@@ -749,13 +488,25 @@ fun IconEditorScreen(
         }
     }
 
-    if (showCustomColorPicker) {
+    val activePicker = colorPickerTarget
+    if (activePicker != null) {
+        val initialHex = when (activePicker) {
+            ActiveColorPickerTarget.SOLID -> editOptions.customBackgroundHex
+            ActiveColorPickerTarget.GRADIENT_START -> editOptions.gradientStartHex
+            ActiveColorPickerTarget.GRADIENT_END -> editOptions.gradientEndHex
+        }
         CustomColorPickerDialog(
-            initialHex = editOptions.customBackgroundHex,
-            onDismiss = { showCustomColorPicker = false },
+            initialHex = initialHex,
+            onDismiss = { colorPickerTarget = null },
             onColorSelected = { selectedHex ->
-                onCustomColorSelected(selectedHex)
-                showCustomColorPicker = false
+                when (activePicker) {
+                    ActiveColorPickerTarget.SOLID -> onCustomColorSelected(selectedHex)
+                    ActiveColorPickerTarget.GRADIENT_START ->
+                        onGradientColorsChanged(selectedHex, editOptions.gradientEndHex)
+                    ActiveColorPickerTarget.GRADIENT_END ->
+                        onGradientColorsChanged(editOptions.gradientStartHex, selectedHex)
+                }
+                colorPickerTarget = null
             }
         )
     }
@@ -764,6 +515,7 @@ fun IconEditorScreen(
 @Composable
 private fun InteractiveIconCropViewport(
     bitmap: Bitmap?,
+    backdropBitmap: Bitmap?,
     editOptions: PhotoEditOptions,
     onGestureTransform: (zoomDelta: Float, dxFraction: Float, dyFraction: Float) -> Unit,
     modifier: Modifier = Modifier
@@ -772,7 +524,8 @@ private fun InteractiveIconCropViewport(
 
     val clipShape = when (editOptions.shapeOption) {
         IconShapeOption.CIRCLE -> CircleShape
-        IconShapeOption.ROUNDED_SQUARE -> RoundedCornerShape(50.dp)
+        IconShapeOption.ROUNDED_SQUARE,
+        IconShapeOption.ADAPTIVE_SAFE -> RoundedCornerShape(50.dp)
         IconShapeOption.SQUARE -> RectangleShape
         IconShapeOption.ORIGINAL -> RoundedCornerShape(18.dp)
     }
@@ -797,45 +550,13 @@ private fun InteractiveIconCropViewport(
             .testTag("icon_editor_crop_viewport")
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            // Draw background
-            when (editOptions.backgroundOption) {
-                IconBackgroundOption.WHITE -> drawRect(Color.White)
-                IconBackgroundOption.CUSTOM -> {
-                    val c = runCatching {
-                        Color(android.graphics.Color.parseColor(editOptions.customBackgroundHex))
-                    }.getOrElse { Color(0xFF1D5CE5) }
-                    drawRect(c)
-                }
-                IconBackgroundOption.TRANSPARENT -> {
-                    // Subtle checkerboard to denote transparency
-                    val cell = 14.dp.toPx()
-                    val cols = (size.width / cell).toInt() + 1
-                    val rows = (size.height / cell).toInt() + 1
-                    for (r in 0 until rows) {
-                        for (c in 0 until cols) {
-                            val isLight = (r + c) % 2 == 0
-                            drawRect(
-                                color = if (isLight) Color(0xFFF3F4F6) else Color(0xFFE2E6EE),
-                                topLeft = Offset(c * cell, r * cell),
-                                size = Size(cell, cell)
-                            )
-                        }
-                    }
-                }
-                IconBackgroundOption.ORIGINAL -> drawRect(Color(0xFFEDF0F5))
-            }
-
-            if (bitmap != null && !bitmap.isRecycled) {
-                val matrix = ImageIconManagerImpl.buildTransformMatrix(
-                    srcWidth = bitmap.width.toFloat(),
-                    srcHeight = bitmap.height.toFloat(),
-                    canvasSize = size.width,
-                    options = editOptions
-                )
-                drawIntoCanvas { canvas ->
-                    canvas.nativeCanvas.drawBitmap(bitmap, matrix, drawPaint)
-                }
-            }
+            drawIconCanvasLayers(
+                bitmap = bitmap,
+                backdropBitmap = backdropBitmap,
+                editOptions = editOptions,
+                drawPaint = drawPaint,
+                drawTransparentCheckerboard = true
+            )
 
             // Subtle centered crop guide lines
             val guideColor = Color.White.copy(alpha = 0.35f)
@@ -845,6 +566,22 @@ private fun InteractiveIconCropViewport(
             drawLine(guideColor, Offset(thirdW * 2f, 0f), Offset(thirdW * 2f, size.height), strokeWidth = 1f)
             drawLine(guideColor, Offset(0f, thirdH), Offset(size.width, thirdH), strokeWidth = 1f)
             drawLine(guideColor, Offset(0f, thirdH * 2f), Offset(size.width, thirdH * 2f), strokeWidth = 1f)
+
+            if (editOptions.shapeOption == IconShapeOption.ADAPTIVE_SAFE) {
+                val safeDiameter = size.width * (66f / 108f)
+                val inset = (size.width - safeDiameter) / 2f
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.65f),
+                    radius = safeDiameter / 2f,
+                    center = Offset(size.width / 2f, size.height / 2f),
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
+                drawRect(
+                    color = Color.Transparent,
+                    topLeft = Offset(inset, inset),
+                    size = Size(safeDiameter, safeDiameter)
+                )
+            }
         }
     }
 }
@@ -852,12 +589,14 @@ private fun InteractiveIconCropViewport(
 @Composable
 private fun StaticRenderedIconMiniPreview(
     bitmap: Bitmap?,
+    backdropBitmap: Bitmap?,
     editOptions: PhotoEditOptions,
     sizeDp: Int
 ) {
     val clipShape = when (editOptions.shapeOption) {
         IconShapeOption.CIRCLE -> CircleShape
-        IconShapeOption.ROUNDED_SQUARE -> RoundedCornerShape((sizeDp * 0.22f).dp)
+        IconShapeOption.ROUNDED_SQUARE,
+        IconShapeOption.ADAPTIVE_SAFE -> RoundedCornerShape((sizeDp * 0.22f).dp)
         IconShapeOption.SQUARE -> RectangleShape
         IconShapeOption.ORIGINAL -> RoundedCornerShape(14.dp)
     }
@@ -872,28 +611,112 @@ private fun StaticRenderedIconMiniPreview(
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, clipShape)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            when (editOptions.backgroundOption) {
-                IconBackgroundOption.WHITE -> drawRect(Color.White)
-                IconBackgroundOption.CUSTOM -> {
-                    val c = runCatching {
-                        Color(android.graphics.Color.parseColor(editOptions.customBackgroundHex))
-                    }.getOrElse { Color(0xFF1D5CE5) }
-                    drawRect(c)
-                }
-                IconBackgroundOption.TRANSPARENT -> drawRect(Color.Transparent)
-                IconBackgroundOption.ORIGINAL -> drawRect(Color(0xFFEDF0F5))
-            }
+            drawIconCanvasLayers(
+                bitmap = bitmap,
+                backdropBitmap = backdropBitmap,
+                editOptions = editOptions,
+                drawPaint = drawPaint,
+                drawTransparentCheckerboard = false
+            )
+        }
+    }
+}
 
-            if (bitmap != null && !bitmap.isRecycled) {
-                val matrix = ImageIconManagerImpl.buildTransformMatrix(
-                    srcWidth = bitmap.width.toFloat(),
-                    srcHeight = bitmap.height.toFloat(),
-                    canvasSize = size.width,
-                    options = editOptions
+private fun DrawScope.drawIconCanvasLayers(
+    bitmap: Bitmap?,
+    backdropBitmap: Bitmap?,
+    editOptions: PhotoEditOptions,
+    drawPaint: Paint,
+    drawTransparentCheckerboard: Boolean
+) {
+    when (editOptions.backgroundOption) {
+        IconBackgroundOption.WHITE -> drawRect(Color.White)
+        IconBackgroundOption.CUSTOM -> {
+            val c = Color(
+                ImageIconManagerImpl.parseColorSafe(editOptions.customBackgroundHex, 0xFF1D5CE5.toInt())
+            )
+            drawRect(c)
+        }
+        IconBackgroundOption.GRADIENT -> {
+            val start = Color(
+                ImageIconManagerImpl.parseColorSafe(editOptions.gradientStartHex, 0xFF1D5CE5.toInt())
+            )
+            val end = Color(
+                ImageIconManagerImpl.parseColorSafe(editOptions.gradientEndHex, 0xFF0D7A6F.toInt())
+            )
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(start, end),
+                    start = Offset.Zero,
+                    end = Offset(size.width, size.height)
                 )
+            )
+        }
+        IconBackgroundOption.BLUR, IconBackgroundOption.SIMPLIFIED -> {
+            if (backdropBitmap != null && !backdropBitmap.isRecycled) {
                 drawIntoCanvas { canvas ->
-                    canvas.nativeCanvas.drawBitmap(bitmap, matrix, drawPaint)
+                    val dest = android.graphics.Rect(0, 0, size.width.toInt(), size.height.toInt())
+                    canvas.nativeCanvas.drawBitmap(backdropBitmap, null, dest, null)
                 }
+            } else {
+                drawRect(Color(0xFFE5EAF2))
+            }
+        }
+        IconBackgroundOption.TRANSPARENT -> {
+            if (drawTransparentCheckerboard) {
+                val cell = 14.dp.toPx()
+                val cols = (size.width / cell).toInt() + 1
+                val rows = (size.height / cell).toInt() + 1
+                for (r in 0 until rows) {
+                    for (c in 0 until cols) {
+                        val isLight = (r + c) % 2 == 0
+                        drawRect(
+                            color = if (isLight) Color(0xFFF3F4F6) else Color(0xFFE2E6EE),
+                            topLeft = Offset(c * cell, r * cell),
+                            size = Size(cell, cell)
+                        )
+                    }
+                }
+            } else {
+                drawRect(Color.Transparent)
+            }
+        }
+        IconBackgroundOption.ORIGINAL -> drawRect(Color(0xFFEDF0F5))
+    }
+
+    if (bitmap != null && !bitmap.isRecycled) {
+        val safePad = ImageIconManagerImpl.effectiveSafeAreaPadding(editOptions)
+        val shouldClipInnerCard = safePad > 0.001f &&
+            editOptions.backgroundOption != IconBackgroundOption.ORIGINAL &&
+            editOptions.backgroundOption != IconBackgroundOption.TRANSPARENT
+
+        val matrix = ImageIconManagerImpl.buildTransformMatrix(
+            srcWidth = bitmap.width.toFloat(),
+            srcHeight = bitmap.height.toFloat(),
+            canvasSize = size.width,
+            options = editOptions
+        )
+        drawPaint.colorFilter = ColorMatrixColorFilter(
+            ImageIconManagerImpl.buildAdjustmentColorMatrix(editOptions)
+        )
+        drawIntoCanvas { canvas ->
+            if (shouldClipInnerCard) {
+                canvas.nativeCanvas.save()
+                val inset = size.width * safePad
+                val rect = RectF(inset, inset, size.width - inset, size.height - inset)
+                val path = Path().apply {
+                    if (editOptions.shapeOption == IconShapeOption.CIRCLE) {
+                        addOval(rect, Path.Direction.CW)
+                    } else {
+                        val r = size.width * 0.14f
+                        addRoundRect(rect, r, r, Path.Direction.CW)
+                    }
+                }
+                canvas.nativeCanvas.clipPath(path)
+            }
+            canvas.nativeCanvas.drawBitmap(bitmap, matrix, drawPaint)
+            if (shouldClipInnerCard) {
+                canvas.nativeCanvas.restore()
             }
         }
     }

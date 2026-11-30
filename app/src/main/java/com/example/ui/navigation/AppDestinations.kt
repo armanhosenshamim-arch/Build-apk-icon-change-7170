@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 object AppRoutes {
     const val HOME = "home"
     const val APK_ANALYSIS = "apk_analysis"
+    const val CHOOSE_ICON_MODE = "choose_icon_mode"
+    const val AI_ICON_PREVIEW = "ai_icon_preview"
     const val ICON_EDITOR = "icon_editor"
     const val BUILD_APK = "build_apk"
     const val SIGNING = "signing"

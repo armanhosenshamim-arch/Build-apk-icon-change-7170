@@ -11,6 +11,7 @@ import com.example.domain.apk.ApkManager
 import com.example.domain.builder.ApkBuilder
 import com.example.domain.builder.BuildProgress
 import com.example.domain.icon.ImageIconManager
+import com.example.domain.model.AiIconPreviewResult
 import com.example.domain.model.ApkMetadata
 import com.example.domain.model.ApkProject
 import com.example.domain.model.ApkValidationStatus
@@ -21,6 +22,7 @@ import com.example.domain.model.BuildResultInfo
 import com.example.domain.model.BuildStage
 import com.example.domain.model.GeneratedApkItem
 import com.example.domain.model.IconBackgroundOption
+import com.example.domain.model.IconCreationMode
 import com.example.domain.model.IconShapeOption
 import com.example.domain.model.PhotoEditOptions
 import com.example.domain.model.ProjectItem
@@ -58,9 +60,12 @@ data class MainUiState(
     val isContinueEnabled: Boolean = false,
     val isBuildEnabled: Boolean = false,
     val isPreparingEditor: Boolean = false,
+    val isRunningAiOptimization: Boolean = false,
     val isSavingIcon: Boolean = false,
     val editorDraftIcon: SelectedIconInfo? = null,
     val editorDraftOptions: PhotoEditOptions = PhotoEditOptions(),
+    val aiPreviewResult: AiIconPreviewResult? = null,
+    val aiVariantIndex: Int = 0,
     val editorErrorMessage: String? = null,
     val buildStage: BuildStage = BuildStage.IDLE,
     val buildStageStatusText: String = "",
@@ -104,9 +109,11 @@ class MainViewModel(
 
     private var analyzeJob: Job? = null
     private var imageJob: Job? = null
+    private var aiJob: Job? = null
     private var buildJob: Job? = null
     private var signingJob: Job? = null
     private var currentBuildHistoryId: String? = null
+    private var manualAiVariantCounter: Int = 0
 
     init {
         refreshSigningKeyStatus()
@@ -247,7 +254,10 @@ class MainViewModel(
         uriString: String?,
         onEditorReady: () -> Unit
     ) {
-        if (uriString.isNullOrBlank()) return
+        if (uriString.isNullOrBlank()) {
+            _uiState.update { it.copy(editorErrorMessage = null) }
+            return
+        }
 
         imageJob?.cancel()
         imageJob = viewModelScope.launch {
@@ -258,13 +268,16 @@ class MainViewModel(
                 )
             }
 
-            imageIconManager.inspectSelectedImage(uriString)
+                    imageIconManager.inspectSelectedImage(uriString)
                 .onSuccess { iconInfo ->
                     _uiState.update { state ->
                         state.copy(
                             isPreparingEditor = false,
                             editorDraftIcon = iconInfo,
                             editorDraftOptions = PhotoEditOptions(),
+                            aiPreviewResult = null,
+                            aiVariantIndex = 0,
+                            isRunningAiOptimization = false,
                             editorErrorMessage = null,
                             currentStep = WorkflowStep.ICON
                         )
@@ -276,7 +289,7 @@ class MainViewModel(
                         it.copy(
                             isPreparingEditor = false,
                             editorErrorMessage = throwable.message
-                                ?: "Unable to load the selected image."
+                                ?: ImageIconManagerImpl.USER_ERROR_UNABLE_TO_OPEN_IMAGE
                         )
                     }
                 }
@@ -296,9 +309,149 @@ class MainViewModel(
         onEditorReady()
     }
 
+    fun chooseAutomaticAiMode(onPreviewReady: () -> Unit) {
+        val state = _uiState.value
+        val draftIcon = state.editorDraftIcon ?: return
+        val apkMetadata = state.activeProject?.apk
+
+        aiJob?.cancel()
+        aiJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isRunningAiOptimization = true,
+                    editorErrorMessage = null,
+                    aiVariantIndex = 0
+                )
+            }
+            imageIconManager.generateAutoAiIcon(
+                selectedIcon = draftIcon,
+                apkMetadata = apkMetadata,
+                variantIndex = 0
+            ).onSuccess { result ->
+                _uiState.update {
+                    it.copy(
+                        isRunningAiOptimization = false,
+                        aiPreviewResult = result,
+                        aiVariantIndex = 0,
+                        editorDraftOptions = result.appliedOptions,
+                        currentStep = WorkflowStep.PREVIEW
+                    )
+                }
+                onPreviewReady()
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isRunningAiOptimization = false,
+                        editorErrorMessage = err.message ?: "Automatic AI optimization failed."
+                    )
+                }
+            }
+        }
+    }
+
+    fun retryAutomaticAiComposition() {
+        val state = _uiState.value
+        val draftIcon = state.editorDraftIcon ?: return
+        val apkMetadata = state.activeProject?.apk
+        val nextVariant = state.aiVariantIndex + 1
+
+        aiJob?.cancel()
+        aiJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isRunningAiOptimization = true,
+                    editorErrorMessage = null
+                )
+            }
+            imageIconManager.generateAutoAiIcon(
+                selectedIcon = draftIcon,
+                apkMetadata = apkMetadata,
+                variantIndex = nextVariant
+            ).onSuccess { result ->
+                _uiState.update {
+                    it.copy(
+                        isRunningAiOptimization = false,
+                        aiPreviewResult = result,
+                        aiVariantIndex = nextVariant,
+                        editorDraftOptions = result.appliedOptions,
+                        currentStep = WorkflowStep.PREVIEW
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isRunningAiOptimization = false,
+                        editorErrorMessage = err.message ?: "Unable to generate another composition."
+                    )
+                }
+            }
+        }
+    }
+
+    fun editAiResultManually(onOpenManualEditor: () -> Unit) {
+        val aiOptions = _uiState.value.aiPreviewResult?.appliedOptions ?: PhotoEditOptions()
+        _uiState.update {
+            it.copy(
+                editorDraftOptions = aiOptions.copy(creationMode = IconCreationMode.MANUAL),
+                editorErrorMessage = null,
+                currentStep = WorkflowStep.ICON
+            )
+        }
+        onOpenManualEditor()
+    }
+
+    fun useAiGeneratedIcon(onCompleted: () -> Unit) {
+        val aiOptions = _uiState.value.aiPreviewResult?.appliedOptions ?: return
+        _uiState.update {
+            it.copy(editorDraftOptions = aiOptions.copy(creationMode = IconCreationMode.AUTOMATIC_AI))
+        }
+        onUseThisIconClicked(onCompleted)
+    }
+
+    fun applyAiOptimizeInManual() {
+        val state = _uiState.value
+        val draftIcon = state.editorDraftIcon ?: return
+        val apkMetadata = state.activeProject?.apk
+        val variant = manualAiVariantCounter++
+
+        aiJob?.cancel()
+        aiJob = viewModelScope.launch {
+            _uiState.update { it.copy(isRunningAiOptimization = true, editorErrorMessage = null) }
+            imageIconManager.computeAiOptimizedOptions(
+                selectedIcon = draftIcon,
+                apkMetadata = apkMetadata,
+                variantIndex = variant
+            ).onSuccess { aiOptions ->
+                _uiState.update {
+                    it.copy(
+                        isRunningAiOptimization = false,
+                        editorDraftOptions = aiOptions.copy(creationMode = IconCreationMode.MANUAL),
+                        statusMessage = aiOptions.aiStrategySummary ?: "AI optimization applied."
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isRunningAiOptimization = false,
+                        editorErrorMessage = err.message ?: "AI optimization unavailable for this image."
+                    )
+                }
+            }
+        }
+    }
+
     fun onEditorZoomChanged(zoom: Float) {
         updateDraftOptions {
             it.copy(zoomFactor = ImageIconManagerImpl.clampZoom(zoom))
+        }
+    }
+
+    fun onEditorPositionChanged(offsetXFraction: Float, offsetYFraction: Float) {
+        updateDraftOptions {
+            it.copy(
+                offsetXFraction = ImageIconManagerImpl.clampNormalizedOffset(offsetXFraction),
+                offsetYFraction = ImageIconManagerImpl.clampNormalizedOffset(offsetYFraction)
+            )
         }
     }
 
@@ -344,6 +497,38 @@ class MainViewModel(
             it.copy(
                 backgroundOption = IconBackgroundOption.CUSTOM,
                 customBackgroundHex = hex
+            )
+        }
+    }
+
+    fun onEditorGradientColorsChanged(startHex: String, endHex: String) {
+        updateDraftOptions {
+            it.copy(
+                backgroundOption = IconBackgroundOption.GRADIENT,
+                gradientStartHex = startHex,
+                gradientEndHex = endHex
+            )
+        }
+    }
+
+    fun onEditorBlurIntensityChanged(intensity: Float) {
+        updateDraftOptions {
+            it.copy(blurIntensity = intensity.coerceIn(0f, 1f))
+        }
+    }
+
+    fun onEditorAdjustmentsChanged(
+        brightness: Float? = null,
+        contrast: Float? = null,
+        saturation: Float? = null,
+        sharpness: Float? = null
+    ) {
+        updateDraftOptions { current ->
+            current.copy(
+                brightness = (brightness ?: current.brightness).coerceIn(-0.5f, 0.5f),
+                contrast = (contrast ?: current.contrast).coerceIn(0.5f, 1.8f),
+                saturation = (saturation ?: current.saturation).coerceIn(0f, 2.0f),
+                sharpness = (sharpness ?: current.sharpness).coerceIn(0f, 1.0f)
             )
         }
     }
