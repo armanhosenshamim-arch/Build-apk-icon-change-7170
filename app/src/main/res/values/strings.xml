@@ -1,0 +1,244 @@
+<resources>
+    <string name="app_name">APK Icon Changer</string>
+    <string name="app_subtitle">Customize your app icon</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_projects">My APKs</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Workflow Steps -->
+    <string name="step_apk">APK</string>
+    <string name="step_icon">Icon</string>
+    <string name="step_preview">Preview</string>
+    <string name="step_build">Build</string>
+    <string name="step_export">Export</string>
+
+    <!-- Select APK Card -->
+    <string name="select_apk_title">Select APK</string>
+    <string name="select_apk_description">Choose an APK you own or have permission to modify.</string>
+    <string name="select_apk_button">SELECT APK</string>
+    <string name="change_apk_button">CHOOSE ANOTHER APK</string>
+    <string name="open_analyzed_apk_button">OPEN APK PROJECT</string>
+
+    <!-- Choose New Icon Card -->
+    <string name="choose_icon_title">Choose New Icon</string>
+    <string name="choose_icon_description">Use an image you are legally allowed to use.</string>
+    <string name="choose_icon_locked_hint">Select, analyze, and confirm APK permission first to choose a new icon.</string>
+    <string name="choose_icon_button">CHOOSE PHOTO</string>
+    <string name="change_icon_button">CHANGE PHOTO</string>
+    <string name="edit_icon_button">EDIT ICON</string>
+
+    <!-- Analyzing State -->
+    <string name="analyzing_apk_title">Analyzing APK…</string>
+    <string name="analyzing_apk_subtitle">Validating archive structure and reading application metadata without loading the full APK into memory.</string>
+
+    <!-- APK Error States -->
+    <string name="error_invalid_apk_title">Invalid APK</string>
+    <string name="error_invalid_apk_message">The selected file does not appear to be a valid Android APK. Please choose another APK file.</string>
+    <string name="error_try_again">TRY AGAIN</string>
+
+    <string name="error_unreadable_apk_title">Unable to Read APK</string>
+    <string name="error_unreadable_apk_message">This APK could not be analyzed. It may be corrupted, protected, unsupported, or otherwise unreadable.</string>
+    <string name="error_choose_another_apk">CHOOSE ANOTHER APK</string>
+    <string name="error_back">BACK</string>
+
+    <string name="error_reason_file_unavailable">File unavailable</string>
+    <string name="error_reason_corrupted">APK could not be read</string>
+    <string name="error_reason_unsupported">This APK format is currently unsupported.</string>
+    <string name="error_reason_access">Unable to access the selected file.</string>
+
+    <!-- Current App Icon Card -->
+    <string name="current_app_icon_header">CURRENT APP ICON</string>
+    <string name="icon_unavailable">Icon unavailable</string>
+    <string name="adaptive_icon_detected">Adaptive Icon</string>
+    <string name="legacy_icon_detected">Standard Icon</string>
+
+    <!-- Suitability -->
+    <string name="suitability_suitable">Suitable for icon customization</string>
+    <string name="suitability_suitable_adaptive">Suitable (Adaptive icon resources detected)</string>
+    <string name="suitability_no_icon">Limited: Current launcher icon resource unavailable</string>
+    <string name="suitability_unsupported">Unsupported APK structure</string>
+
+    <!-- APK Details Card -->
+    <string name="apk_information_header">APK INFORMATION</string>
+    <string name="apk_info_app_name">App Name</string>
+    <string name="apk_info_package_name">Package Name</string>
+    <string name="apk_info_version">Version</string>
+    <string name="apk_info_version_name">Version Name</string>
+    <string name="apk_info_version_code">Version Code</string>
+    <string name="apk_info_apk_size">APK Size</string>
+    <string name="apk_info_min_sdk">Minimum SDK</string>
+    <string name="apk_info_target_sdk">Target SDK</string>
+    <string name="not_available">Not available</string>
+
+    <!-- Permission / Ownership Notice -->
+    <string name="apk_permission_notice">Use only APK files you own or have permission to modify.</string>
+    <string name="apk_permission_checkbox">I have permission to modify this APK.</string>
+
+    <!-- Icon Editor -->
+    <string name="icon_editor_screen_title">ICON EDITOR</string>
+    <string name="icon_editor_heading">Create Your App Icon</string>
+    <string name="icon_editor_crop">Crop</string>
+    <string name="icon_editor_crop_hint">Drag to position • Pinch or slide to zoom</string>
+    <string name="icon_editor_preparing">Preparing image for editing…</string>
+    <string name="icon_editor_saving">Generating high-resolution icon…</string>
+    <string name="icon_editor_zoom">Zoom</string>
+    <string name="icon_editor_rotate">Rotate</string>
+    <string name="icon_editor_rotate_left">Left</string>
+    <string name="icon_editor_rotate_right">Right</string>
+    <string name="icon_editor_rotate_reset">0°</string>
+    <string name="icon_editor_background_header">BACKGROUND</string>
+    <string name="icon_editor_transparent_note">Uses local edge-color transparency removal (works best on solid or clean backgrounds).</string>
+    <string name="icon_editor_custom_color_button">PICK CUSTOM COLOR</string>
+    <string name="icon_editor_custom_color_title">Custom Background Color</string>
+    <string name="icon_editor_custom_color_hex_label">Hex Color (#RRGGBB)</string>
+    <string name="icon_editor_custom_color_hex_error">Enter a valid 6-digit hex color like #1D5CE5</string>
+    <string name="icon_editor_custom_color_hue">Hue</string>
+    <string name="icon_editor_custom_color_saturation">Saturation</string>
+    <string name="icon_editor_custom_color_brightness">Brightness</string>
+    <string name="icon_editor_custom_color_apply">APPLY</string>
+    <string name="icon_editor_shape_header">ICON SHAPE</string>
+    <string name="icon_editor_live_preview_header">ICON PREVIEW</string>
+    <string name="icon_editor_current_label">Current</string>
+    <string name="icon_editor_new_label">New</string>
+    <string name="icon_editor_launcher_preview">Launcher Preview (Preview only)</string>
+    <string name="icon_editor_before_after">Before / After</string>
+    <string name="icon_editor_reset">RESET</string>
+    <string name="icon_editor_use_this_icon">USE THIS ICON</string>
+    <string name="icon_editor_copyright_notice">Use images, logos, characters, and artwork that you own or have permission to use.</string>
+    <string name="icon_editor_invalid_image">Unable to load the selected image. Please pick a valid JPG, PNG, or WEBP file.</string>
+
+    <!-- Build New APK & Progress / Failure -->
+    <string name="build_new_apk_button">BUILD NEW APK</string>
+    <string name="build_disclaimer_note">Only modify apps you own or have permission to modify.</string>
+    <string name="build_screen_title">Building APK</string>
+    <string name="build_stage_apk_analyzed">APK analyzed</string>
+    <string name="build_stage_icon_prepared">Icon prepared</string>
+    <string name="build_stage_preparing_apk">Preparing APK…</string>
+    <string name="build_stage_replacing_icon">Replacing icon</string>
+    <string name="build_stage_rebuilding_apk">Rebuilding APK</string>
+    <string name="build_stage_verifying_output">Verifying output</string>
+    <string name="build_ready_for_signing">APK Ready for Signing</string>
+    <string name="build_signing_notice">The original APK remains untouched. Next, sign the rebuilt APK with your local signing key so Android can install it.</string>
+    <string name="build_continue_button">SIGN APK</string>
+
+    <string name="build_failed_title">Build Failed</string>
+    <string name="unsupported_icon_structure_title">Unsupported Icon Structure</string>
+    <string name="unsupported_icon_structure_message">This APK uses an icon configuration that this version of APK Icon Changer cannot safely modify.</string>
+    <string name="build_technical_details">Technical Details</string>
+    <string name="build_back_to_project">BACK TO PROJECT</string>
+
+    <!-- Signing Key Management & Signing Process -->
+    <string name="signing_screen_title">Signing APK</string>
+    <string name="signing_create_key_title">Create Signing Key</string>
+    <string name="signing_create_key_message">A signing key is required to make the modified APK installable.</string>
+    <string name="signing_create_key_note">Generated and stored locally inside Android Keystore. Your private key never leaves this device.</string>
+    <string name="signing_create_key_button">CREATE KEY</string>
+    <string name="signing_cancel_button">CANCEL</string>
+
+    <string name="signing_warning_title">IMPORTANT</string>
+    <string name="signing_warning_message">Keep your signing key safe. APKs signed with a different key may not be accepted as updates over an existing installation signed by another key.</string>
+    <string name="signing_warning_understand_button">I UNDERSTAND</string>
+
+    <string name="signing_stage_rebuilt">APK rebuilt</string>
+    <string name="signing_stage_signing">Signing APK</string>
+    <string name="signing_stage_verifying">Verifying signature</string>
+
+    <string name="signing_failed_title">Signing Failed</string>
+    <string name="signing_failed_message">The APK could not be signed or verified successfully.</string>
+    <string name="signing_error_unable_to_sign">Unable to sign APK</string>
+    <string name="signing_error_verification_failed">APK signature verification failed</string>
+
+    <!-- Copyright & Safety -->
+    <string name="usage_copyright_title">Usage &amp; Copyright</string>
+    <string name="usage_copyright_body">Use this app only with APK files you own or have permission to modify. Make sure you have the right to use any image, logo, character, trademark, or artwork selected as an app icon.</string>
+
+    <!-- My APKs Screen -->
+    <string name="projects_title">My APKs</string>
+    <string name="projects_empty_title">No generated APKs yet</string>
+    <string name="projects_empty_subtitle">Your signed, verified custom-icon APKs will appear here so you can open, install, share, save, or delete them anytime.</string>
+    <string name="delete_apk_dialog_title">Delete APK?</string>
+    <string name="delete_apk_dialog_message">This will delete the generated APK from this device.</string>
+    <string name="delete_apk_confirm">DELETE</string>
+    <string name="my_apks_action_open">Open</string>
+    <string name="my_apks_action_install">Install</string>
+    <string name="my_apks_action_share">Share</string>
+    <string name="my_apks_action_save">Save</string>
+    <string name="my_apks_action_delete">Delete</string>
+
+    <!-- History Screen -->
+    <string name="history_title">History</string>
+    <string name="history_empty_title">No build history yet</string>
+    <string name="history_empty_subtitle">Completed APK builds, timestamps, and output file summaries will be recorded here automatically.</string>
+    <string name="history_status_completed">✓ Completed</string>
+    <string name="history_status_failed">✕ Failed</string>
+    <string name="history_details_label">Build Details</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance_header">Appearance</string>
+    <string name="settings_storage_header">Storage</string>
+    <string name="settings_security_header">Security</string>
+    <string name="settings_output_folder">Output location</string>
+    <string name="settings_output_folder_default">Documents/APKIconChanger</string>
+    <string name="settings_clear_temp_files">Clear temporary files</string>
+    <string name="settings_clear_temp_files_subtitle">Remove temporary extraction and build files without deleting your saved APKs</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_clear_history">Clear build history</string>
+    <string name="settings_clear_history_subtitle">Remove saved build records</string>
+    <string name="settings_signing_key_title">Local signing key</string>
+    <string name="settings_signing_key_missing">Not created yet • Generated locally on first APK signing</string>
+    <string name="settings_signing_key_active">Android Keystore • SHA-256 %1$s</string>
+    <string name="settings_signing_key_dialog_body">Your signing key is generated and stored locally inside Android Keystore. Its private key never leaves this device. Because modified APKs use your personal signing key, Android treats updates differently from apps signed by another developer key.</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_subtitle">APK Icon Changer • Version 1.0</string>
+    <string name="settings_about_details">A local Android utility for customizing launcher icons of APKs you own or have permission to modify. Signs rebuilt APKs with your local key without DRM, license, or signature bypass.</string>
+    <string name="settings_usage_copyright_subtitle">Review permitted use &amp; ownership terms</string>
+    <string name="dismiss">Close</string>
+
+    <!-- Result Screen -->
+    <string name="result_screen_title">Build Output</string>
+    <string name="result_apk_ready">APK READY</string>
+    <string name="result_unavailable_title">No Build Result</string>
+    <string name="result_unavailable_message">Select an APK and build a custom icon to view output details here.</string>
+    <string name="result_status_apk_analyzed">APK analyzed</string>
+    <string name="result_status_icon_created">Icon created</string>
+    <string name="result_status_icon_replaced">Icon replaced</string>
+    <string name="result_status_apk_rebuilt">APK rebuilt</string>
+    <string name="result_status_apk_signed">APK signed</string>
+    <string name="result_status_apk_verified">APK verified</string>
+    <string name="result_icon_consistency_warning_title">Icon Consistency Note</string>
+    <string name="result_output_location">Output File</string>
+    <string name="result_action_install">INSTALL</string>
+    <string name="result_action_share">SHARE</string>
+    <string name="result_action_save">SAVE APK</string>
+    <string name="result_action_done">DONE</string>
+    <string name="result_export_pending_note">Original APK was never modified.</string>
+    <string name="result_install_signature_explanation">This modified APK may need to be installed as a separate/newly signed application. It may not replace an existing installation signed by the original developer.</string>
+    <string name="install_not_ready_error">APK is not ready for installation.</string>
+    <string name="install_start_error">Android could not start the installation process</string>
+    <string name="save_apk_error">Unable to save APK</string>
+    <string name="save_apk_success">APK saved successfully.</string>
+    <string name="share_apk_error">Unable to share APK</string>
+    <string name="install_unknown_sources_title">Allow App Installs</string>
+    <string name="install_unknown_sources_message">Android requires enabling installation from this source in system settings before opening the package installer.</string>
+    <string name="install_open_settings">OPEN SETTINGS</string>
+    <string name="icon_preview_new">New Icon</string>
+    <string name="icon_preview_placeholder">No icon selected</string>
+    <string name="icon_preview_title">Icon Preview</string>
+    <string name="icon_preview_current">Current Icon</string>
+    <string name="icon_preview_before_after">Before → After</string>
+    <string name="bg_original">Original</string>
+    <string name="bg_transparent">Transparent</string>
+    <string name="bg_white">White</string>
+    <string name="bg_custom">Custom</string>
+    <string name="shape_original">Original</string>
+    <string name="shape_circle">Circle</string>
+    <string name="shape_rounded_square">Rounded Square</string>
+    <string name="shape_square">Square</string>
+</resources>

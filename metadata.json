@@ -1,0 +1,6 @@
+{
+  "name": "APK Icon Changer",
+  "description": "Customize launcher icons for Android APKs you own or have permission to modify.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
